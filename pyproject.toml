@@ -1,0 +1,10 @@
+[project]
+name = "clous-rag"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = []
+
+[tool.pyright]
+extraPaths = ["c:/Users/kahraman/clous-rag/clous_rag"]

@@ -1,0 +1,655 @@
+{% extends "base.html" %}
+
+{% block title %}AI Chat – Clous AI{% endblock %}
+{% block page_title %}Intelligent Workspace{% endblock %}
+
+{% block head %}
+<style>
+    .header-logo-symbol {
+        background-image: url("{{ url_for('static', filename='css/favicon_symbol.png') }}");
+        background-size: 65%;
+        background-position: center;
+        background-repeat: no-repeat;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col h-[calc(100vh-130px)]">
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-8 flex-1 overflow-hidden mt-2">
+        <!-- Chat Main Area -->
+        <div class="lg:col-span-3 flex flex-col card p-0 overflow-hidden relative border-white/10">
+            <!-- Chat Header (Now with Actions) -->
+            <div class="p-4 border-b border-white/5 flex items-center justify-between bg-white/[0.02] shrink-0">
+                <div class="flex items-center gap-4">
+                    <div class="relative flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl border border-white/10 shadow-inner bg-white/5 header-logo-symbol flex items-center justify-center">
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-100 text-sm tracking-tight leading-tight">CLOUS AI</h3>
+                            <p id="current-model-display" class="text-[9px] text-indigo-400 font-bold uppercase tracking-widest leading-none">DEEPSEEK V3.2</p>
+                        </div>
+                        <div class="absolute -bottom-0.5 left-8 w-3 h-3 bg-green-500 border-2 border-slate-900 rounded-full"></div>
+                    </div>
+                </div>
+
+                <!-- Inline Actions -->
+                <div class="flex items-center gap-2">
+                    <div class="flex items-center bg-white/5 rounded-lg p-0.5 border border-white/10 mr-2">
+                        <button id="lib-toggle" onclick="toggleLibrary()" class="px-3 py-1.5 rounded-md text-[10px] font-bold transition-all bg-indigo-600 text-white" title="Knowledge Base Context">
+                            <i class="fas fa-book-open mr-1.5"></i> LIB: ON
+                        </button>
+                        <button id="reason-toggle" onclick="toggleReasoning()" class="px-3 py-1.5 rounded-md text-[10px] font-bold transition-all text-slate-400 hover:text-white" title="Extended Reasoning Mode">
+                            <i class="fas fa-brain mr-1.5"></i> REASON: OFF
+                        </button>
+                    </div>
+                    <button onclick="clearChat()" class="w-8 h-8 flex items-center justify-center bg-white/5 hover:bg-red-500/20 hover:text-red-400 border border-white/10 rounded-lg text-slate-400 transition-all" title="Clear Chat History">
+                        <i class="fas fa-trash-can text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Chat Messages -->
+            <div id="chat-box" class="flex-1 overflow-y-auto p-8 space-y-6 custom-scrollbar">
+                <!-- Welcome Message -->
+                <div class="flex gap-4 max-w-[80%]">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
+                        <i class="fas fa-robot"></i>
+                    </div>
+                    <div class="bg-white/5 border border-white/5 rounded-2xl rounded-tl-none p-4 text-slate-300 text-sm leading-relaxed">
+                        Hello! I am Clous AI. How can I assist you with your knowledge base today? 
+                        <br><br>
+                        <span class="text-[10px] bg-indigo-500/10 text-indigo-300 px-2 py-1 rounded-full font-bold uppercase tracking-widest">Privacy Guard Active</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress Console (Hidden by default) -->
+            <div id="processing-console" class="mx-6 mb-4 card hidden border-indigo-500/30 bg-indigo-500/5 p-4">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-xs font-bold text-indigo-400 uppercase tracking-widest">Backend Processing</h4>
+                    <div class="flex items-center gap-3">
+                        <span id="proc-percent" class="text-xs font-mono text-slate-300">0%</span>
+                        <button id="cancel-btn" class="text-[10px] bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 px-2 py-0.5 rounded transition-colors hidden">Cancel</button>
+                        <i class="fas fa-circle-notch fa-spin text-indigo-400 text-xs"></i>
+                    </div>
+                </div>
+                <div class="w-full bg-white/5 rounded-full h-1.5 mb-4">
+                    <div id="proc-bar" class="bg-indigo-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <p id="proc-status" class="text-[10px] text-slate-400 font-mono"><span class="text-indigo-400">></span> Ready</p>
+            </div>
+
+            <!-- Input Area -->
+            <div class="p-6 bg-white/[0.01] border-t border-white/5 shrink-0">
+                <div class="relative flex items-end gap-4 bg-white/5 border border-white/10 rounded-2xl p-2 focus-within:border-indigo-500/50 transition-all shadow-inner">
+                    <textarea id="question" rows="1" placeholder="Ask anything..." class="flex-1 bg-transparent border-none focus:ring-0 text-slate-200 p-3 max-h-40 overflow-y-auto resize-none"></textarea>
+                    <div class="flex items-center gap-2 pb-1.5 pr-1.5">
+                        <button onclick="document.getElementById('quick-upload').click()" class="w-10 h-10 rounded-xl bg-white/5 text-slate-400 flex items-center justify-center hover:bg-white/10 transition-all" title="Upload for Quick Analysis">
+                            <i class="fas fa-paperclip"></i>
+                        </button>
+                        <input type="file" id="quick-upload" class="hidden" onchange="handleQuickUpload(this)">
+                        <button onclick="askQuestion()" class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center hover:bg-indigo-500 transition-all shadow-lg shadow-indigo-600/20">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="mt-3 flex items-center justify-between px-2 text-[10px] text-slate-500">
+                    <p><i class="fas fa-lock mr-2 text-indigo-400"></i> End-to-end Local Privacy Active</p>
+                    <p>Press Shift + Enter for new line</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Sidebar (Models & Stats) -->
+        <div class="w-80 flex flex-col gap-6 h-full overflow-hidden">
+            <!-- Model Selection Card -->
+            <div class="card p-6 border-white/10 flex flex-col overflow-hidden flex-grow mb-6">
+                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4">Model Intelligence</h4>
+                
+                <div class="space-y-3 overflow-y-auto pr-2 custom-scrollbar">
+                    <button onclick="setModel('deepseek-v3.2')" data-model="deepseek-v3.2" class="model-btn active w-full text-left p-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 transition-all group">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-slate-200">Balanced (V3.2)</span>
+                            <span class="px-1.5 py-0.5 bg-green-500/20 text-green-400 text-[8px] font-bold rounded">FAST</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500 leading-tight">Standard for daily tasks</p>
+                    </button>
+
+                    <button onclick="setModel('deepseek-r1-0528')" data-model="deepseek-r1-0528" class="model-btn w-full text-left p-3 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 transition-all group">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-slate-200">Reasoning (R1)</span>
+                            <span class="px-1.5 py-0.5 bg-purple-500/20 text-purple-400 text-[8px] font-bold rounded">DEEP</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500 leading-tight">Complex logic & math</p>
+                    </button>
+
+                    <button onclick="setModel('deepseek-v4-flash')" data-model="deepseek-v4-flash" class="model-btn w-full text-left p-3 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 transition-all group">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-slate-200">V4 Flash</span>
+                            <span class="px-1.5 py-0.5 bg-blue-500/20 text-blue-400 text-[8px] font-bold rounded">BUDGET</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500 leading-tight">Lightweight & efficient</p>
+                    </button>
+
+                    <div class="pt-2 pb-1 border-t border-white/5 text-center">
+                        <p class="text-[9px] font-bold text-slate-600 uppercase tracking-widest">Multilingual Experts</p>
+                    </div>
+
+                    <button onclick="setModel('glm-5')" data-model="glm-5" class="model-btn w-full text-left p-3 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 transition-all group">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-slate-200">GLM-5</span>
+                            <span class="px-1.5 py-0.5 bg-emerald-500/20 text-emerald-400 text-[8px] font-bold rounded">PRO</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500 leading-tight">Elite multilingual reasoning</p>
+                    </button>
+
+                    <button onclick="setModel('glm-5.1')" data-model="glm-5.1" class="model-btn w-full text-left p-3 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 transition-all group">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-slate-200">GLM-5.1</span>
+                            <span class="px-1.5 py-0.5 bg-teal-500/20 text-teal-400 text-[8px] font-bold rounded">ULTRA</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500 leading-tight">Advanced context & precision</p>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Active Context Card -->
+            <div class="card p-6 border-white/10 flex flex-col shrink-0 mb-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-xs font-bold text-slate-500 uppercase tracking-widest">Active Context</h4>
+                </div>
+                <div id="session-files-list" class="space-y-2 max-h-32 overflow-y-auto custom-scrollbar pr-2">
+                    <p class="text-[10px] text-slate-500 italic" id="no-session-files">No session files. Upload via clip.</p>
+                </div>
+            </div>
+
+            <!-- Stats Card (Restored & Pinned) -->
+            <div class="card p-6 bg-indigo-600/5 border-indigo-500/20 shrink-0">
+                <h4 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4">Response Stats</h4>
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="text-slate-500 font-medium">Latency</span>
+                        <span id="latency-val" class="text-slate-300 font-mono font-bold">0.00s</span>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="text-slate-500 font-medium">Input Tokens</span>
+                        <span id="input-tokens" class="text-slate-300 font-mono font-bold">0</span>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="text-slate-500 font-medium">Output Tokens</span>
+                        <span id="output-tokens" class="text-slate-300 font-mono font-bold">0</span>
+                    </div>
+                    <div class="pt-2 border-t border-white/5 flex items-center justify-between text-[11px]">
+                        <span class="text-indigo-400 font-bold uppercase tracking-tighter">Est. Cost</span>
+                        <span id="cost-val" class="text-green-400 font-mono font-bold">$0.0000</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentModel = 'deepseek-v3.2';
+    let useLibrary = true;
+    let useReasoning = false;
+    
+    const chatBox = document.getElementById('chat-box');
+    const input = document.getElementById('question');
+
+    // Auto-resize textarea
+    input.addEventListener('input', function() {
+        this.style.height = 'auto';
+        this.style.height = (this.scrollHeight) + 'px';
+    });
+
+    function toggleLibrary() {
+        useLibrary = !useLibrary;
+        const btn = document.getElementById('lib-toggle');
+        if (useLibrary) {
+            btn.className = "px-3 py-1.5 rounded-md text-[10px] font-bold transition-all bg-indigo-600 text-white";
+            btn.innerHTML = '<i class="fas fa-book-open mr-1.5"></i> LIB: ON';
+        } else {
+            btn.className = "px-3 py-1.5 rounded-md text-[10px] font-bold transition-all text-slate-400 hover:text-white";
+            btn.innerHTML = '<i class="fas fa-book-open mr-1.5"></i> LIB: OFF';
+        }
+    }
+
+    function toggleReasoning() {
+        useReasoning = !useReasoning;
+        const btn = document.getElementById('reason-toggle');
+        if (useReasoning) {
+            btn.className = "px-3 py-1.5 rounded-md text-[10px] font-bold transition-all bg-purple-600 text-white";
+            btn.innerHTML = '<i class="fas fa-brain mr-1.5"></i> REASON: ON';
+        } else {
+            btn.className = "px-3 py-1.5 rounded-md text-[10px] font-bold transition-all text-slate-400 hover:text-white";
+            btn.innerHTML = '<i class="fas fa-brain mr-1.5"></i> REASON: OFF';
+        }
+    }
+
+    function setModel(model) {
+        currentModel = model;
+        document.getElementById('current-model-display').innerText = model.replace(/-/g, ' ').toUpperCase();
+        document.querySelectorAll('.model-btn').forEach(btn => {
+            if (btn.dataset.model === model) {
+                btn.className = "model-btn w-full text-left p-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 transition-all group active";
+            } else {
+                btn.className = "model-btn w-full text-left p-3 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 transition-all group";
+            }
+        });
+    }
+
+    function addMessage(text, role, isBot = false, thinking = '', usage = null) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `flex gap-4 ${role === 'user' ? 'justify-end' : ''}`;
+        
+        const avatar = isBot ? 
+            `<div class="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0"><i class="fas fa-robot"></i></div>` :
+            `<div class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-slate-400 shrink-0 order-2"><i class="fas fa-user"></i></div>`;
+
+        const contentClass = isBot ? 
+            'bg-white/5 border border-white/5 rounded-2xl rounded-tl-none' : 
+            'bg-indigo-600 text-white rounded-2xl rounded-tr-none';
+
+        let thinkingHtml = '';
+        if (thinking) {
+            thinkingHtml = `<div class="thinking-block mb-3 border-l-2 border-indigo-400/30 pl-3 italic text-xs text-slate-500">${thinking}</div>`;
+        }
+
+        let usageHtml = '';
+        if (usage && isBot) {
+            usageHtml = `<div class="mt-3 pt-2 border-t border-white/5 flex items-center gap-3 text-[9px] text-slate-500 font-bold tracking-widest uppercase">
+                <span><i class="fas fa-arrow-right-to-bracket mr-1 text-indigo-400"></i> IN: ${usage.prompt_tokens}</span>
+                <span><i class="fas fa-arrow-right-from-bracket mr-1 text-purple-400"></i> OUT: ${usage.completion_tokens}</span>
+            </div>`;
+        }
+
+        msgDiv.innerHTML = `
+            ${avatar}
+            <div class="${contentClass} p-4 text-sm leading-relaxed max-w-[85%]">
+                ${thinkingHtml}
+                <div class="message-text">${text.replace(/\n/g, '<br>')}</div>
+                ${usageHtml}
+            </div>
+        `;
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        saveChatHistory();
+    }
+
+    async function askQuestion() {
+        const text = input.value.trim();
+        if (!text) return;
+
+        addMessage(text, 'user');
+        input.value = '';
+        input.style.height = 'auto';
+
+        const thinkingId = 'thinking-' + Date.now();
+        const textId = 'text-' + Date.now();
+        const botMsgDiv = document.createElement('div');
+        botMsgDiv.className = `flex gap-4`;
+        botMsgDiv.innerHTML = `
+            <div class="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0"><i class="fas fa-robot"></i></div>
+            <div class="bg-white/5 border border-white/5 rounded-2xl rounded-tl-none p-4 text-sm leading-relaxed max-w-[85%]">
+                <div id="${thinkingId}" class="thinking-block hidden border-l-2 border-indigo-400/30 pl-3 italic text-xs text-slate-500 mb-3">
+                    <div class="font-bold text-[10px] text-indigo-400 uppercase tracking-widest mb-1">Reasoning Process</div>
+                    <div class="thinking-content"></div>
+                </div>
+                <div id="${textId}" class="message-text"></div>
+                <div id="usage-${thinkingId}" class="mt-3 pt-2 border-t border-white/5 hidden flex items-center gap-3 text-[9px] text-slate-500 font-bold tracking-widest uppercase"></div>
+            </div>
+        `;
+        chatBox.appendChild(botMsgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+
+        try {
+            const response = await fetch('/ask/stream', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    question: text,
+                    model: currentModel,
+                    use_library: useLibrary,
+                    thinking: useReasoning,
+                    temp_file: activeSessionFile
+                })
+            });
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            
+            let fullThinking = "";
+            let fullAnswer = "";
+            let buffer = "";
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop(); // Keep last partial line
+                
+                for (const line of lines) {
+                    const trimmed = line.trim();
+                    if (trimmed.startsWith('data: ')) {
+                        try {
+                            const data = JSON.parse(trimmed.substring(6));
+                            
+                            if (data.event === 'thinking_delta') {
+                                const thinkEl = document.getElementById(thinkingId);
+                                thinkEl.classList.remove('hidden');
+                                fullThinking += data.text;
+                                thinkEl.querySelector('.thinking-content').innerHTML = fullThinking.replace(/\n/g, '<br>');
+                            } 
+                            else if (data.event === 'content_delta') {
+                                fullAnswer += data.text;
+                                document.getElementById(textId).innerHTML = fullAnswer.replace(/\n/g, '<br>');
+                            }
+                            else if (data.event === 'done') {
+                                if (data.usage) {
+                                    const usageEl = document.getElementById(`usage-${thinkingId}`);
+                                    usageEl.classList.remove('hidden');
+                                    usageEl.innerHTML = `
+                                        <span><i class="fas fa-arrow-right-to-bracket mr-1 text-indigo-400"></i> IN: ${data.usage.prompt_tokens}</span>
+                                        <span><i class="fas fa-arrow-right-from-bracket mr-1 text-purple-400"></i> OUT: ${data.usage.completion_tokens}</span>
+                                    `;
+                                    document.getElementById('input-tokens').innerText = data.usage.prompt_tokens || 0;
+                                    document.getElementById('output-tokens').innerText = data.usage.completion_tokens || 0;
+                                }
+                                
+                                if (data.latency_s !== undefined) {
+                                    document.getElementById('latency-val').innerText = data.latency_s.toFixed(2) + 's';
+                                }
+                                if (data.cost_usd !== undefined) {
+                                    document.getElementById('cost-val').innerText = `$${data.cost_usd.toFixed(4)}`;
+                                }
+                                saveChatHistory();
+                            }
+                        } catch (e) { console.error("JSON parse error", e); }
+                    }
+                }
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }
+            saveChatHistory();
+        } catch (e) {
+            document.getElementById(textId).innerText = "Error: " + e.message;
+        }
+    }
+
+    let activeSessionFile = null;
+
+    function saveChatHistory() {
+        sessionStorage.setItem('chatHistory', chatBox.innerHTML);
+        sessionStorage.setItem('activeSessionFile', activeSessionFile);
+    }
+
+    function loadChatHistory() {
+        const history = sessionStorage.getItem('chatHistory');
+        if (history) {
+            chatBox.innerHTML = history;
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+        const savedFile = sessionStorage.getItem('activeSessionFile');
+        if (savedFile && savedFile !== 'null') {
+            activeSessionFile = savedFile;
+        }
+    }
+
+    window.onload = async function() {
+        loadChatHistory();
+        loadSessionFiles();
+        // Recovery of active chat tasks
+        try {
+            const res = await fetch('/tasks');
+            const tasks = await res.json();
+            for (const id in tasks) {
+                const task = tasks[id];
+                if (!task.is_temporary) continue; // Ignore library uploads
+                // If it's a processing task
+                if (task.status === 'processing') {
+                    // If it was a chat upload (temporary), resume bubble
+                    if (task.message.includes('Saved')) {
+                        const fname = task.message.replace('Saved ', '').replace(' to disk...', '');
+                        resumeTaskTracking(id, fname);
+                    }
+                    // Always show in global bar for visibility
+                    trackProgress(id);
+                }
+            }
+        } catch (e) { console.error("Chat task recovery failed", e); }
+    };
+
+    async function loadSessionFiles() {
+        try {
+            const res = await fetch('/kb/files?only_temporary=true');
+            const files = await res.json();
+            const list = document.getElementById('session-files-list');
+            const noFiles = document.getElementById('no-session-files');
+            
+            if (Object.keys(files).length === 0) {
+                if (noFiles) noFiles.style.display = 'block';
+                list.innerHTML = `<p class="text-[10px] text-slate-500 italic" id="no-session-files">No session files. Upload via clip.</p>`;
+                return;
+            }
+
+            list.innerHTML = '';
+            for (const [name, info] of Object.entries(files)) {
+                list.innerHTML += `
+                    <div class="flex items-center justify-between p-2 bg-white/5 rounded-lg border border-white/10 group">
+                        <div class="flex items-center gap-2 overflow-hidden">
+                            <i class="fas fa-file-alt text-indigo-400 text-xs shrink-0"></i>
+                            <span class="text-[10px] text-slate-300 truncate font-medium" title="${name}">${name}</span>
+                        </div>
+                        <button onclick="deleteSessionFile('${name}')" class="text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity ml-2">
+                            <i class="fas fa-trash-alt text-[10px]"></i>
+                        </button>
+                    </div>
+                `;
+            }
+        } catch (e) { console.error("Failed to load session files", e); }
+    }
+
+    async function deleteSessionFile(name) {
+        if (!confirm(`Remove ${name} from session context?`)) return;
+        await fetch(`/kb/delete/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        if (activeSessionFile === name) activeSessionFile = null;
+        loadSessionFiles();
+    }
+
+    async function cancelTask(taskId) {
+        if (!confirm('Are you sure you want to cancel this processing?')) return;
+        try {
+            await fetch(`/tasks/cancel/${taskId}`, { method: 'POST' });
+        } catch (e) { console.error("Cancel failed", e); }
+    }
+
+    function resumeTaskTracking(taskId, filename) {
+        const chatBox = document.getElementById('chat-box');
+        const procId = 'proc-' + taskId;
+        
+        const msgDiv = document.createElement('div');
+        msgDiv.className = 'flex gap-4 max-w-[80%]';
+        msgDiv.innerHTML = `
+            <div class="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0"><i class="fas fa-microchip fa-spin"></i></div>
+            <div class="flex flex-col gap-2">
+                <div id="${procId}" class="bg-white/5 border border-white/5 rounded-2xl rounded-tl-none p-4 text-[11px] text-slate-400 italic">
+                    Resuming analysis of ${filename}...
+                </div>
+                <button onclick="cancelTask('${taskId}')" id="cancel-${taskId}" class="self-start text-[10px] bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 px-2 py-0.5 rounded transition-colors">Cancel Analysis</button>
+            </div>
+        `;
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        
+        activeSessionFile = filename;
+        
+        const eventSource = new EventSource(`/upload/progress/${taskId}`);
+        eventSource.onmessage = function(e) {
+            const status = JSON.parse(e.data);
+            const el = document.getElementById(procId);
+            if (!el) return;
+            el.innerText = `${status.message} (${status.progress}%)`;
+            
+            if (status.status === 'completed' || status.status === 'cancelled') {
+                const isCancelled = status.status === 'cancelled';
+                el.className = isCancelled 
+                    ? "bg-red-500/10 border border-red-500/20 rounded-2xl rounded-tl-none p-4 text-[11px] text-red-400 font-bold"
+                    : "bg-green-500/10 border border-green-500/20 rounded-2xl rounded-tl-none p-4 text-[11px] text-green-400 font-bold";
+                
+                el.innerHTML = isCancelled
+                    ? `<i class="fas fa-times-circle mr-2"></i> ${status.message}`
+                    : `<i class="fas fa-check-circle mr-2"></i> ${filename} successfully indexed!`;
+                
+                document.getElementById(`cancel-${taskId}`).remove();
+                eventSource.close();
+                if (!isCancelled) loadSessionFiles();
+            }
+        };
+    }
+
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            askQuestion();
+        }
+    });
+
+    function trackProgress(taskId) {
+        const consoleEl = document.getElementById('processing-console');
+        const bar = document.getElementById('proc-bar');
+        const statusText = document.getElementById('proc-status');
+        const percentText = document.getElementById('proc-percent');
+        const cancelBtn = document.getElementById('cancel-btn');
+
+        consoleEl.classList.remove('hidden');
+        cancelBtn.classList.remove('hidden');
+        cancelBtn.onclick = () => cancelTask(taskId);
+        
+        const eventSource = new EventSource(`/upload/progress/${taskId}`);
+        
+        eventSource.onmessage = function(e) {
+            const data = JSON.parse(e.data);
+            
+            bar.style.width = data.progress + '%';
+            percentText.innerText = data.progress + '%';
+            statusText.innerHTML = `<span class="text-indigo-400">></span> ${data.message}`;
+
+            if (data.status === 'completed' || data.status === 'cancelled') {
+                const isCancelled = data.status === 'cancelled';
+                statusText.innerHTML = isCancelled 
+                    ? `<span class="text-red-400">></span> ${data.message}`
+                    : `<span class="text-green-400">></span> ${data.message}`;
+                
+                cancelBtn.classList.add('hidden');
+                eventSource.close();
+                setTimeout(() => {
+                    consoleEl.classList.add('opacity-0');
+                    setTimeout(() => {
+                        consoleEl.classList.add('hidden');
+                        consoleEl.classList.remove('opacity-0');
+                    }, 1000);
+                }, 3000);
+            }
+        };
+    }
+
+    async function handleQuickUpload(input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const procId = 'proc-' + Date.now();
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `flex gap-4`;
+        msgDiv.innerHTML = `
+            <div class="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0"><i class="fas fa-microchip fa-spin"></i></div>
+            <div class="flex flex-col gap-2">
+                <div id="${procId}" class="bg-white/5 border border-white/5 rounded-2xl rounded-tl-none p-4 text-[11px] text-slate-400 italic">
+                    Analyzing ${file.name}... this will be added to your session context.
+                </div>
+                <button id="cancel-btn-${procId}" class="self-start text-[10px] bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 px-2 py-0.5 rounded transition-colors hidden">Cancel Analysis</button>
+            </div>
+        `;
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('temporary', 'true');
+
+        try {
+            const response = await fetch('/upload', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+            
+            if (data.task_id) {
+                activeSessionFile = data.filename;
+                // Also track in global bar
+                trackProgress(data.task_id);
+                
+                const cancelBtn = document.getElementById(`cancel-btn-${procId}`);
+                cancelBtn.classList.remove('hidden');
+                cancelBtn.onclick = () => cancelTask(data.task_id);
+
+                const eventSource = new EventSource(`/upload/progress/${data.task_id}`);
+                eventSource.onmessage = function(e) {
+                    const status = JSON.parse(e.data);
+                    const el = document.getElementById(procId);
+                    if (!el) return;
+                    el.innerText = `${status.message} (${status.progress}%)`;
+                    
+                    if (status.status === 'completed' || status.status === 'cancelled') {
+                        const isCancelled = status.status === 'cancelled';
+                        el.className = isCancelled 
+                            ? "bg-red-500/10 border border-red-500/20 rounded-2xl rounded-tl-none p-4 text-[11px] text-red-400 font-bold"
+                            : "bg-green-500/10 border border-green-500/20 rounded-2xl rounded-tl-none p-4 text-[11px] text-green-400 font-bold";
+                        
+                        el.innerHTML = isCancelled
+                            ? `<i class="fas fa-times-circle mr-2"></i> ${status.message}`
+                            : `<i class="fas fa-check-circle mr-2"></i> ${file.name} successfully indexed!`;
+                        
+                        cancelBtn.remove();
+                        eventSource.close();
+                        if (!isCancelled) loadSessionFiles();
+                    }
+                };
+            }
+        } catch (e) {
+            document.getElementById(procId).innerText = "Upload failed: " + e.message;
+        }
+        input.value = '';
+    }
+
+    async function clearChat() {
+        chatBox.innerHTML = `
+            <div class="flex gap-4 max-w-[80%]">
+                <div class="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
+                    <i class="fas fa-robot"></i>
+                </div>
+                <div class="bg-white/5 border border-white/5 rounded-2xl rounded-tl-none p-4 text-slate-300 text-sm leading-relaxed">
+                    Chat cleared. How can I assist you now?
+                </div>
+            </div>
+        `;
+        sessionStorage.removeItem('chatHistory');
+        sessionStorage.removeItem('activeSessionFile');
+        try {
+            const res = await fetch('/kb/files?only_temporary=true');
+            const files = await res.json();
+            for (const name of Object.keys(files)) {
+                await fetch(`/kb/delete/${encodeURIComponent(name)}`, { method: 'DELETE' });
+            }
+            activeSessionFile = null;
+            loadSessionFiles();
+        } catch (e) {
+            console.error("Failed to clear session files", e);
+        }
+    }
+</script>
+{% endblock %}

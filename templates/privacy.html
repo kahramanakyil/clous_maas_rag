@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Privacy Center – Clous AI{% endblock %}
+{% block page_title %}Security & Privacy Guard{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Stats Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="card flex items-center gap-5">
+            <div class="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-xl text-blue-400">
+                <i class="fas fa-file-shield"></i>
+            </div>
+            <div>
+                <p id="stat-docs" class="text-2xl font-bold text-slate-100">-</p>
+                <p class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Docs Processed</p>
+            </div>
+        </div>
+        <div class="card flex items-center gap-5">
+            <div class="w-12 h-12 rounded-2xl bg-red-500/10 flex items-center justify-center text-xl text-red-400">
+                <i class="fas fa-biohazard"></i>
+            </div>
+            <div>
+                <p id="stat-chunks" class="text-2xl font-bold text-slate-100">-</p>
+                <p class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Sensitive Chunks</p>
+            </div>
+        </div>
+        <div class="card flex items-center gap-5">
+            <div class="w-12 h-12 rounded-2xl bg-green-500/10 flex items-center justify-center text-xl text-green-400">
+                <i class="fas fa-user-secret"></i>
+            </div>
+            <div>
+                <p id="stat-entities" class="text-2xl font-bold text-slate-100">-</p>
+                <p class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Entities Masked</p>
+            </div>
+        </div>
+        <div class="card flex items-center gap-5">
+            <div class="w-12 h-12 rounded-2xl bg-purple-500/10 flex items-center justify-center text-xl text-purple-400">
+                <i class="fas fa-fingerprint"></i>
+            </div>
+            <div>
+                <p id="stat-types" class="text-2xl font-bold text-slate-100">-</p>
+                <p class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Entity Types</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Entity Breakdown -->
+        <div class="lg:col-span-1">
+            <div class="card h-full">
+                <div class="flex items-center gap-3 mb-8">
+                    <div class="w-8 h-8 bg-indigo-500/10 rounded-lg flex items-center justify-center text-indigo-400">
+                        <i class="fas fa-chart-pie"></i>
+                    </div>
+                    <h3 class="text-lg font-bold">Entity Breakdown</h3>
+                </div>
+                <div id="entity-breakdown" class="space-y-3">
+                    <div class="text-slate-500 text-sm italic">Loading intelligence...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Preview Area -->
+        <div class="lg:col-span-2">
+            <div class="card h-full">
+                <div class="flex items-center gap-3 mb-8">
+                    <div class="w-8 h-8 bg-green-500/10 rounded-lg flex items-center justify-center text-green-400">
+                        <i class="fas fa-eye"></i>
+                    </div>
+                    <h3 class="text-lg font-bold">Anonymization Preview</h3>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-2 text-[10px] font-bold text-red-400 uppercase tracking-widest">
+                            <i class="fas fa-circle text-[6px]"></i> Original (Stays Local)
+                        </div>
+                        <div id="sample-original" class="p-5 bg-red-500/5 border border-red-500/10 rounded-2xl text-xs text-slate-400 font-mono leading-relaxed h-[250px] overflow-y-auto">
+                            No sample data found.
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-2 text-[10px] font-bold text-green-400 uppercase tracking-widest">
+                            <i class="fas fa-circle text-[6px]"></i> Anonymized (Cloud Ready)
+                        </div>
+                        <div id="sample-anon" class="p-5 bg-green-500/5 border border-green-500/10 rounded-2xl text-xs text-slate-300 font-mono leading-relaxed h-[250px] overflow-y-auto">
+                            Waiting for data...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mapping Table -->
+    <div class="card">
+        <div class="flex items-center justify-between mb-8">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 bg-amber-500/10 rounded-lg flex items-center justify-center text-amber-400">
+                    <i class="fas fa-table-list"></i>
+                </div>
+                <h3 class="text-lg font-bold">Vault Mappings</h3>
+            </div>
+            <span class="px-3 py-1 bg-red-500/10 border border-red-500/20 text-red-500 rounded-full text-[10px] font-bold uppercase tracking-widest">
+                Admin Secure View
+            </span>
+        </div>
+
+        <div class="overflow-hidden rounded-2xl border border-white/5 bg-white/[0.02]">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="bg-white/5 border-b border-white/5">
+                        <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-widest">Placeholder</th>
+                        <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-widest">Original Value</th>
+                        <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-widest">Entity Type</th>
+                    </tr>
+                </thead>
+                <tbody id="mapping-body" class="divide-y divide-white/5">
+                    <tr>
+                        <td colspan="3" class="px-6 py-20 text-center text-slate-600">
+                            <i class="fas fa-vault text-3xl mb-4 opacity-20"></i>
+                            <p class="text-sm">Vault is empty. No mappings recorded yet.</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="mt-6 flex items-center gap-3 text-slate-500 text-[11px]">
+            <i class="fas fa-info-circle"></i>
+            <p>This vault exists only in your local memory. These mappings are never transmitted over the network.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function loadStats() {
+        try {
+            const resp = await fetch('/api/privacy/stats');
+            const data = await resp.json();
+
+            document.getElementById('stat-docs').innerText = data.documents_processed || 0;
+            document.getElementById('stat-chunks').innerText = data.sensitive_chunks || 0;
+            document.getElementById('stat-entities').innerText = data.entities_anonymized || 0;
+
+            const types = data.entity_types || {};
+            document.getElementById('stat-types').innerText = Object.keys(types).length;
+
+            const breakdown = document.getElementById('entity-breakdown');
+            if (Object.keys(types).length > 0) {
+                breakdown.innerHTML = '';
+                for (const [etype, count] of Object.entries(types)) {
+                    breakdown.innerHTML += `
+                        <div class="flex items-center justify-between p-3 bg-white/5 rounded-xl border border-white/5 hover:bg-white/[0.07] transition-all">
+                            <span class="text-xs font-semibold text-slate-300 uppercase tracking-wider">${etype}</span>
+                            <span class="px-2 py-0.5 bg-indigo-500/10 text-indigo-400 rounded-lg text-xs font-bold">${count}</span>
+                        </div>`;
+                }
+            }
+
+            if (data.sample_original) {
+                document.getElementById('sample-original').innerText = data.sample_original;
+                document.getElementById('sample-anon').innerText = data.sample_anon || '';
+            }
+
+            const tbody = document.getElementById('mapping-body');
+            if (data.recent_mappings && data.recent_mappings.length > 0) {
+                tbody.innerHTML = '';
+                data.recent_mappings.forEach(m => {
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-white/[0.03] transition-colors">
+                            <td class="px-6 py-4 font-mono text-xs text-indigo-400 font-bold">${m.placeholder}</td>
+                            <td class="px-6 py-4 text-slate-300">${m.original}</td>
+                            <td class="px-6 py-4">
+                                <span class="px-2 py-1 bg-slate-800 text-slate-400 rounded-lg text-[10px] font-bold uppercase tracking-widest">${m.type}</span>
+                            </td>
+                        </tr>`;
+                });
+            }
+        } catch (err) {
+            console.error('Failed to load privacy stats:', err);
+        }
+    }
+
+    loadStats();
+    setInterval(loadStats, 3000);
+</script>
+{% endblock %}

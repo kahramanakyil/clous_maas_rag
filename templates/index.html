@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+
+{% block title %}Knowledge Base – Clous AI{% endblock %}
+{% block page_title %}Knowledge Base Management{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <!-- Upload Section -->
+    <div class="lg:col-span-1 space-y-6">
+        <div class="card">
+            <div class="flex items-center gap-3 mb-6">
+                <div class="w-8 h-8 bg-indigo-500/20 rounded-lg flex items-center justify-center text-indigo-400">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-100">Import Data</h3>
+            </div>
+            
+            <form action="/upload" class="dropzone rounded-2xl border-2 border-dashed border-white/10 bg-white/5 hover:bg-white/10 transition-all p-8 flex flex-col items-center justify-center text-center cursor-pointer mb-6" id="myDropzone">
+                <div class="dz-message">
+                    <div class="w-16 h-16 bg-indigo-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-file-invoice text-2xl text-indigo-400"></i>
+                    </div>
+                    <p class="text-sm font-semibold mb-1 text-slate-200">Drag & drop files here</p>
+                    <p class="text-xs text-slate-500">Supports PDF, DOCX, Images & <b>Video (MP4, MOV)</b></p>
+                </div>
+            </form>
+
+            <div class="space-y-4 mt-8">
+                <div class="flex items-center gap-3 p-3 bg-white/5 rounded-xl border border-white/5">
+                    <div class="w-8 h-8 rounded-full bg-green-500/10 flex items-center justify-center text-green-400">
+                        <i class="fas fa-shield-check"></i>
+                    </div>
+                    <div class="text-[11px]">
+                        <p class="font-bold text-slate-200 uppercase tracking-wider">Privacy Engine</p>
+                        <p class="text-slate-500">Auto-anonymization enabled</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 p-3 bg-white/5 rounded-xl border border-white/5">
+                    <div class="w-8 h-8 rounded-full bg-purple-500/10 flex items-center justify-center text-purple-400">
+                        <i class="fas fa-project-diagram"></i>
+                    </div>
+                    <div class="text-[11px]">
+                        <p class="font-bold text-slate-200 uppercase tracking-wider">Knowledge Graph</p>
+                        <p class="text-slate-500">Automatic entity extraction</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress Console (Hidden by default) -->
+        <div id="processing-console" class="card hidden border-indigo-500/30 bg-indigo-500/5">
+            <div class="flex items-center justify-between mb-4">
+                <h4 class="text-xs font-bold text-indigo-400 uppercase tracking-widest">Backend Processing</h4>
+                <div class="flex items-center gap-3">
+                    <span id="proc-percent" class="text-xs font-mono text-slate-300">0%</span>
+                    <button id="cancel-btn" class="text-[10px] bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 px-2 py-0.5 rounded transition-colors hidden">Cancel</button>
+                    <i class="fas fa-circle-notch fa-spin text-indigo-400 text-xs"></i>
+                </div>
+            </div>
+            <div class="w-full bg-white/5 rounded-full h-1.5 mb-4">
+                <div id="proc-bar" class="bg-indigo-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <div id="proc-status" class="text-[10px] text-slate-400 font-mono leading-relaxed bg-black/20 p-3 rounded-lg border border-white/5 min-h-[60px]">
+                Waiting for backend task...
+            </div>
+        </div>
+    </div>
+
+    <!-- Files Section -->
+    <div class="lg:col-span-2">
+        <div class="card h-full">
+            <div class="flex items-center justify-between mb-8">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 bg-blue-500/20 rounded-lg flex items-center justify-center text-blue-400">
+                        <i class="fas fa-database"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-100">Indexed Documents</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="file-count" class="px-3 py-1 bg-white/5 rounded-full text-xs font-bold text-slate-400">0 Files</span>
+                </div>
+            </div>
+
+            <div id="file-list" class="space-y-3">
+                <div class="flex items-center justify-center py-20 text-slate-600">
+                    <div class="text-center">
+                        <i class="fas fa-folder-open text-4xl mb-4 opacity-20"></i>
+                        <p class="text-sm">No documents indexed yet.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    Dropzone.options.myDropzone = {
+        paramName: "file",
+        maxFilesize: 100, // Increased for video
+        acceptedFiles: ".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.mp4,.mov,.avi",
+        init: function() {
+            this.on("success", function(file, response) {
+                console.log("Upload success, starting track:", response.task_id);
+                trackProgress(response.task_id);
+                setTimeout(() => this.removeFile(file), 1000);
+            });
+        }
+    };
+
+    // Check for active tasks on load
+    async function loadTasks() {
+        try {
+            const res = await fetch('/tasks');
+            const tasks = await res.json();
+            for (const id in tasks) {
+                if (tasks[id].is_temporary) continue; // Ignore chat uploads
+                if (tasks[id].status !== 'completed' && tasks[id].status !== 'failed') {
+                    trackProgress(id);
+                }
+            }
+        } catch (e) { console.error("Task recovery failed", e); }
+    }
+
+    window.onload = function() {
+        loadFiles();
+        loadTasks();
+    };
+
+    async function cancelTask(taskId) {
+        if (!confirm('Are you sure you want to cancel this processing?')) return;
+        try {
+            const btn = document.getElementById('cancel-btn');
+            btn.innerText = 'Cancelling...';
+            await fetch(`/tasks/cancel/${taskId}`, { method: 'POST' });
+        } catch (e) { console.error("Cancel failed", e); }
+    }
+
+    function trackProgress(taskId) {
+        const consoleEl = document.getElementById('processing-console');
+        const bar = document.getElementById('proc-bar');
+        const statusText = document.getElementById('proc-status');
+        const percentText = document.getElementById('proc-percent');
+        const cancelBtn = document.getElementById('cancel-btn');
+
+        consoleEl.classList.remove('hidden');
+        cancelBtn.classList.remove('hidden');
+        cancelBtn.onclick = () => cancelTask(taskId);
+        
+        const eventSource = new EventSource(`/upload/progress/${taskId}`);
+        
+        eventSource.onmessage = function(e) {
+            const data = JSON.parse(e.data);
+            
+            bar.style.width = data.progress + '%';
+            percentText.innerText = data.progress + '%';
+            statusText.innerHTML = `<span class="text-indigo-400">></span> ${data.message}`;
+
+            if (data.status === 'completed' || data.status === 'cancelled') {
+                const isCancelled = data.status === 'cancelled';
+                statusText.innerHTML = isCancelled 
+                    ? `<span class="text-red-400">></span> ${data.message}`
+                    : `<span class="text-green-400">></span> ${data.message}`;
+                
+                cancelBtn.classList.add('hidden');
+                eventSource.close();
+                loadFiles();
+                setTimeout(() => {
+                    consoleEl.classList.add('opacity-0');
+                    setTimeout(() => {
+                        consoleEl.classList.add('hidden');
+                        consoleEl.classList.remove('opacity-0');
+                    }, 1000);
+                }, 3000);
+            }
+
+            if (data.status === 'failed') {
+                statusText.innerHTML = `<span class="text-red-400">> ERROR:</span> ${data.message}`;
+                eventSource.close();
+            }
+        };
+
+        eventSource.onerror = function() {
+            eventSource.close();
+        };
+    }
+
+    async function loadFiles() {
+        try {
+            const res = await fetch('/kb/files');
+            const files = await res.json();
+            const list = document.getElementById('file-list');
+            const countSpan = document.getElementById('file-count');
+            
+            const fileCount = Object.keys(files).length;
+            countSpan.innerText = `${fileCount} Files`;
+
+            if (fileCount === 0) {
+                list.innerHTML = `<div class="flex items-center justify-center py-20 text-slate-600"><div class="text-center"><i class="fas fa-folder-open text-4xl mb-4 opacity-20"></i><p class="text-sm">No documents indexed yet.</p></div></div>`;
+                return;
+            }
+
+            list.innerHTML = '';
+            for (const [name, info] of Object.entries(files)) {
+                const ext = name.split('.').pop().toLowerCase();
+                let icon = 'fa-file-alt';
+                let iconColor = 'text-slate-400';
+                if (ext === 'pdf') { icon = 'fa-file-pdf'; iconColor = 'text-red-400'; }
+                else if (ext === 'docx') { icon = 'fa-file-word'; iconColor = 'text-blue-400'; }
+                else if (ext === 'xlsx') { icon = 'fa-file-excel'; iconColor = 'text-green-400'; }
+
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between p-4 bg-white/5 rounded-2xl border border-white/5 hover:border-white/10 hover:bg-white/[0.07] transition-all group';
+                item.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center text-xl ${iconColor}">
+                            <i class="fas ${icon}"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-semibold text-slate-200">${name}</h4>
+                            <p class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">${info.chunks} Chunks Indexed</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button onclick="deleteFile('${name}')" class="w-8 h-8 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white transition-all">
+                            <i class="fas fa-trash-alt text-xs"></i>
+                        </button>
+                    </div>
+                `;
+                list.appendChild(item);
+            }
+        } catch (e) { console.error(e); }
+    }
+
+    async function deleteFile(name) {
+        if (!confirm(`Are you sure you want to delete ${name}?`)) return;
+        const resp = await fetch(`/kb/delete/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        if (resp.ok) loadFiles();
+    }
+
+    loadFiles();
+</script>
+{% endblock %}
